@@ -1,8 +1,11 @@
 {
   "mcpServers": {
     "obol": {
-      "command": "uvx",
-      "args": ["obol-mcp@0.2.0"],
+      "command": "npx",
+      "args": [
+        "-y",
+        "@obolnetwork/obol-mcp@1.0.0-rc.0"
+      ],
       "env": {
         "OBOL_MCP_CLIENT_ID": "claude-code-plugin"
       }
