@@ -1,6 +1,6 @@
 # DVpod Values Reference
 
-The values that matter most for `dv-pod` chart **0.24.x** (charon `v1.11.4`). The chart's [values.yaml](https://github.com/ObolNetwork/helm-charts/blob/main/charts/dv-pod/values.yaml) and README are the source of truth; read them for anything not listed. The schema is strict: unknown keys fail `helm install`.
+The values that matter most for `dv-pod` chart **0.25.x** (charon `v2.0.0-rc6` on hoodi and sepolia, `v1.11.4` on mainnet). The chart's [values.yaml](https://github.com/ObolNetwork/helm-charts/blob/main/charts/dv-pod/values.yaml) and README are the source of truth; read them for anything not listed. The schema is strict: unknown keys fail `helm install`.
 
 ## Essentials
 
@@ -12,7 +12,7 @@ The values that matter most for `dv-pod` chart **0.24.x** (charon `v1.11.4`). Th
 | `charon.beaconNodeEndpoints` | Synced beacon API(s); all are called for every request. Empty = the Obol Stack's node for `network` (`http://ethereum-beacon.ethereum-<network>.svc.cluster.local:5052`); **set it** outside the Stack or when the Stack deployment has another id. | `[]` |
 | `charon.fallbackBeaconNodeEndpoints` | Used when the primaries fail | `[]` |
 | `charon.publicnodeFallback` | With no fallbacks set, fall back to publicnode.com's beacon API for `network` | `true` |
-| `image.tag` | Charon version (also runs the DKG with `dkg.runner: charon`). A chart value: plain `--reuse-values` keeps the old one, use `--reset-then-reuse-values` | `v1.11.4` (the chart's `appVersion`) |
+| `image.tag` | Charon version (also runs the DKG with `dkg.runner: charon`). A chart value: plain `--reuse-values` keeps the old one, use `--reset-then-reuse-values` | empty: the chart picks `v2.0.0-rc6` on hoodi and sepolia, `v1.11.4` on mainnet. A v1 tag on hoodi or sepolia fails the render |
 
 ## Modes
 
@@ -71,7 +71,7 @@ Secret precedence: `existingSecret.name` → the Secret the release already moun
 | Value | Description | Default |
 |-------|-------------|---------|
 | `charon.nickname` | Name in monitoring and peers' logs (≤ 32 chars) | `""` |
-| `charon.builderApi` | MEV/builder proposals. Needs a builder (MEV-boost) on the beacon node; the Obol Stack has none, so `false` there | `true` |
+| `charon.builderApi` | MEV/builder proposals. Needs a builder (MEV-boost) on the beacon node; the Obol Stack has none, so `false` there. With charon v2 (hoodi, sepolia), chart 0.25 doesn't yet pass proposer config to the VC, so charon warns and blocks are local | `true` |
 | `charon.featureSet` / `featureSetEnable` / `featureSetDisable` | Feature gates | `stable` / `""` / `""` |
 | `charon.logLevel` / `logFormat` | Logging | `info` / `json` |
 | `charon.lokiAddresses` / `lokiService` | Push logfmt logs to Loki | `""` |

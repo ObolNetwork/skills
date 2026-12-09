@@ -13,21 +13,21 @@ Use this when the dv-pod goes into an Obol Stack (k3d cluster managed by the `ob
 
 ## Gates before installing
 
-1. **Chart available.** This flow targets chart **0.24.0** (charon `v1.11.4`), the first with `mode: enr`. Check it is published:
+1. **Chart available.** This flow targets chart **0.25.0**: charon `v2.0.0-rc6` and Gloas-ready validator clients on hoodi and sepolia, charon `v1.11.4` on mainnet. Check it is published:
    ```bash
    obol helm repo add obol https://obolnetwork.github.io/helm-charts && obol helm repo update
    obol helm search repo obol/dv-pod --versions | head
    ```
-   If 0.24.0 isn't listed yet, use 0.23.x and skip `mode: enr` (0.23 has no identity-only mode; see "No definition yet" below). Charts < 0.22 lack the modes, status ConfigMaps and `statusReaders` this flow relies on: don't use them in the Stack.
+   On hoodi, nothing older than 0.25.0 follows the Gloas fork (2026-12-15 19:12:24 UTC). On mainnet, 0.24.0 is the oldest with `mode: enr` (see "No definition yet" below). Charts < 0.22 lack the modes, status ConfigMaps and `statusReaders` this flow relies on: don't use them in the Stack.
 2. **Node synced.** `obol network status ethereum/<id>` must say `synced` (see `run-obol-stack`). Only on a testnet, and only if the user explicitly accepts it, may you install earlier and let `charon.publicnodeFallback` carry the pod; say that mainnet duties must never depend on publicnode.
 3. **Inputs from the user**: `network` (must equal the node's network), the operator address (Launchpad route; never invent it), and the route from `create-cluster-invitation` (Launchpad, or a config hash / URL / definition file for the direct route).
 4. **No MEV**: the Obol Stack runs no MEV-boost (local blocks until Gloas, in-protocol builder bids after it), so in the Stack `charon.builderApi` stays `false` (the example file sets it). The whole cluster must agree, so tell the user before they join a cluster that runs MEV.
-5. **Gloas**: charon v1.11.x (chart 0.24.0 included) is not Gloas-ready; Gloas support comes with charon v2.0.0. Sepolia has already forked into Gloas, and Hoodi's fork is planned for 2026-12-15. Don't start a new Sepolia DV on this chart, and tell Hoodi users their DV (and node, see `run-obol-stack`) needs a later release before the fork.
+5. **Gloas**: Hoodi forks at epoch 143616 (2026-12-15 19:12:24 UTC); Sepolia already has. Every node of a hoodi or sepolia cluster must run charon v2.0.0-rc5 or newer: chart 0.25.0 picks v2.0.0-rc6 for them by itself, and refuses to render a v1 `image.tag` on those networks. The Stack's node needs obol v0.20.0 and `obol network sync` too (see `run-obol-stack`). Charon v2 is a release candidate, so mainnet stays on v1.11.4. Chart 0.25.0 doesn't yet pass charon v2's proposer config to the validator client, so after the fork the cluster proposes local blocks only.
 
 ## Install
 
 ```bash
-obol app install obol/dv-pod@0.24.0 --name dv-pod --id hoodi \
+obol app install obol/dv-pod@0.25.0 --name dv-pod --id hoodi \
   --set network=hoodi \
   --set charon.operatorAddress=0xUSER_OPERATOR_ADDRESS \
   --set charon.nickname=<confirmed nickname>
@@ -45,7 +45,7 @@ That is the Launchpad route: the pod waits in `WaitingForInvite` until the user 
 For the direct route, or whenever the user needs to hand out an ENR before any cluster definition exists, install with `mode: enr` instead of an operator address:
 
 ```bash
-obol app install obol/dv-pod@0.24.0 --name dv-pod --id hoodi --set network=hoodi --set mode=enr
+obol app install obol/dv-pod@0.25.0 --name dv-pod --id hoodi --set network=hoodi --set mode=enr
 obol app sync dv-pod/hoodi
 obol kubectl get cm dv-pod-hoodi-enr -n dv-pod-hoodi -o jsonpath='{.data.enr}'
 ```
@@ -128,6 +128,8 @@ obol helm repo update
 obol app upgrade dv-pod/hoodi --version <new-chart-version>
 ```
 
+**Hoodi before 2026-12-15 19:12:24 UTC:** move every hoodi dv-pod to **0.25.0** (`obol app upgrade dv-pod/hoodi --version 0.25.0`). That brings charon v2.0.0-rc6 and Gloas-ready validator clients. If values.yaml pins `image.tag` (or `validatorClient.image.tag`) to an old version, remove the pin first: a v1 charon tag on hoodi now fails the render. Every node of the cluster needs charon v2.0.0-rc5 or newer before the fork, so check with the other operators too.
+
 It checks the version exists, sets it in the app's `helmfile.yaml` and syncs with the drift check (if the release drifted, the sync is refused and the version is put back; `--force` overrides, reverting the drift). values.yaml holds only overrides, so the new chart's defaults (charon tag included) apply; values.yaml itself isn't changed, so read the new version's README "Upgrading from chart < X" and its `values-examples/obol-stack.yaml` for new settings. If obol warns that values.yaml is a full copy of old defaults (pre-v0.19 apps), slim it first (`obol app install obol/dv-pod@<new> --name dv-pod --id <id> --force --values <overrides.yaml>`). Ask before upgrading a release with active validators (the restart skips a few duties), and never upgrade more than one node of an active cluster at a time. (Manual equivalent: edit `version:` in `~/.config/obol/applications/dv-pod/<id>/helmfile.yaml`, then `obol app sync`.)
 
 ## Existing plain-helm dv-pods
@@ -141,7 +143,7 @@ obol helm list -n dv-pod                                   # release name and it
 obol app install obol/dv-pod@<its-current-chart-version> --name dv-pod --id hoodi \
   --namespace dv-pod --release dv-pod-hoodi --adopt
 obol app sync dv-pod/hoodi                                 # records the baseline; no change expected
-obol app upgrade dv-pod/hoodi --version 0.24.0             # then upgrade separately
+obol app upgrade dv-pod/hoodi --version 0.25.0             # then upgrade separately
 ```
 
 Adopt at the version it runs now, so the adoption itself changes nothing. values.yaml is seeded from the release's current values (`helm get values`), and the release's revision becomes the sync baseline. From then on, change it only through values.yaml + `obol app sync` / `obol app upgrade`. Stack-owned namespaces can't be used; `dv-pod` is fine. If other helm releases share that namespace, `obol app delete` removes only this release, and `--delete-data` refuses and names the PVCs to delete.
@@ -149,7 +151,7 @@ Adopt at the version it runs now, so the adoption itself changes nothing. values
 **Or stay on helm**:
 
 ```bash
-obol helm upgrade dv-pod-hoodi obol/dv-pod --version 0.24.0 -n dv-pod --reset-then-reuse-values --timeout=10m
+obol helm upgrade dv-pod-hoodi obol/dv-pod --version 0.25.0 -n dv-pod --reset-then-reuse-values --timeout=10m
 ```
 
 `--reset-then-reuse-values`, never plain `--reuse-values`: on 0.24 that would keep charon v1.11.3 and old defaults. Central monitoring there: `obol kubectl create secret generic obol-monitoring -n dv-pod --from-file=token="$f" --dry-run=client -o yaml | obol kubectl apply -f - >/dev/null` then `--set centralMonitoring.enabled=true --set centralMonitoring.existingSecret=obol-monitoring` on that upgrade. Don't `obol app delete` a release obol app doesn't manage.

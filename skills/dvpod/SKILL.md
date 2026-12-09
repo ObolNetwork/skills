@@ -46,7 +46,7 @@ You help users deploy and operate one operator's share of an Obol Distributed Va
 ## Context
 
 - Chart: [helm-charts/charts/dv-pod](https://github.com/ObolNetwork/helm-charts/tree/main/charts/dv-pod) (README, QUICKSTART, TROUBLESHOOT, `values-examples/`), published at `https://obolnetwork.github.io/helm-charts`. Defer to the chart's README for anything this skill doesn't cover.
-- This skill targets chart **0.24.x** (charon `v1.11.4`, sidecar `obolnetwork/charon-dkg-sidecar:1.1.0`); 0.24 adds `mode: enr`. Charon v1.11.x is **not Gloas-ready** (that comes with charon v2.0.0): Sepolia has already forked into Gloas, so don't start a new Sepolia DV on it, and Hoodi DVs need a newer release before Hoodi's fork (planned 2026-12-15). Since 0.23 the charon container (`-c dv-pod`) sees an **empty, read-only `validator_keys/`**: back up and run key-share commands as described below, never through `-c dv-pod`.
+- This skill targets chart **0.25.x** (sidecar `obolnetwork/charon-dkg-sidecar:1.1.0`). Charon follows `network`: **v2.0.0-rc6 on hoodi and sepolia** (Gloas-ready; hoodi forks 2026-12-15 19:12:24 UTC, every node needs v2.0.0-rc5+), **v1.11.4 on mainnet**. A v1 `image.tag` on hoodi or sepolia fails the render (the usual cause is `--reuse-values`), and charon v2 has no `p2pAllowlist`/`p2pDenylist`. 0.24 added `mode: enr`. Since 0.23 the charon container (`-c dv-pod`) sees an **empty, read-only `validator_keys/`**: back up and run key-share commands as described below, never through `-c dv-pod`.
 - References: [values-reference.md](values-reference.md), [examples.md](examples.md), [troubleshooting.md](troubleshooting.md), [discovery.md](discovery.md) (namespace / release / pod resolution, shared with `dvpod-monitoring`).
 
 ```bash
@@ -74,14 +74,14 @@ Choose the route with the `create-cluster-invitation` skill; it hands you `netwo
 2. **Route / mode** and its value: the **operator address** (Launchpad: the exact address that will sign on the Launchpad) or the **config hash / URL / definition file** (direct).
 3. **Beacon node** — a synced beacon API for that network. In the Obol Stack the chart defaults to `http://ethereum-beacon.ethereum-<network>.svc.cluster.local:5052` (the id `obol network install ethereum --network <network>` gives a first deployment); check `obol network list` and set `charon.beaconNodeEndpoints` only if the id differs. Confirm it is synced before installing; a pod on an unsynced node only runs on the publicnode fallback.
 4. **Release name and namespace** — you may propose `dv-pod-<network>` in namespace `dv-pod` and confirm (in the Stack, `obol app` makes both `dv-pod-<network>`). A release name containing `dv-pod` keeps `<fullname>` = release name.
-5. **Chart version** — always `--version <x.y.z>` explicitly (0.24.0 below; `obol/dv-pod@0.24.0` with `obol app`). Never let Helm pick "latest".
+5. **Chart version** — always `--version <x.y.z>` explicitly (0.25.0 below; `obol/dv-pod@0.25.0` with `obol app`). Never let Helm pick "latest".
 
 Optional: validator client type (`lighthouse` default; teku, prysm, nimbus, lodestar), `charon.builderApi` (true only if the beacon node has a builder/MEV-boost; must match the cluster; always false in the Obol Stack), `charon.nickname`, monitoring (`serviceMonitor`, `centralMonitoring`, `charon.lokiAddresses` — see values-reference).
 
 ### Launchpad route
 
 ```bash
-helm upgrade --install dv-pod-hoodi obol/dv-pod --version 0.24.0 \
+helm upgrade --install dv-pod-hoodi obol/dv-pod --version 0.25.0 \
   --namespace dv-pod --create-namespace \
   --set mode=launchpad \
   --set network=hoodi \
@@ -97,7 +97,7 @@ Add `--set charon.dkgSidecar.targetConfigHash=<hash>` to join one specific invit
 The node needs an ENR before the creator can write the definition. With chart 0.24+, install it identity-only first (`mode: enr`: the ENR job runs, no pod, no Obol API polling, phase `WaitingForDefinition`):
 
 ```bash
-helm upgrade --install dv-pod-hoodi obol/dv-pod --version 0.24.0 \
+helm upgrade --install dv-pod-hoodi obol/dv-pod --version 0.25.0 \
   --namespace dv-pod --create-namespace \
   --set mode=enr --set network=hoodi \
   --set 'charon.beaconNodeEndpoints[0]=<beacon-url>'
@@ -106,7 +106,7 @@ helm upgrade --install dv-pod-hoodi obol/dv-pod --version 0.24.0 \
 Send its ENR to the cluster creator, then point the **same release in the same namespace** at the definition. The ENR Secret is reused, so the shared ENR stays valid; the pod and PVCs are created now:
 
 ```bash
-helm upgrade dv-pod-hoodi obol/dv-pod --version 0.24.0 -n dv-pod --reset-then-reuse-values \
+helm upgrade dv-pod-hoodi obol/dv-pod --version 0.25.0 -n dv-pod --reset-then-reuse-values \
   --set mode=definition \
   --set dkg.definition.configHash=<config-hash> \
   --timeout=10m

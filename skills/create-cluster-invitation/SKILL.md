@@ -48,8 +48,8 @@ Will every operator sign with a wallet on the DV Launchpad?
 
 Charon's DKG rejects peers on a different **minor** version, and a definition must be one every operator's charon understands. Before `create dkg`:
 
-1. Get every operator's charon version. dv-pod: `obol kubectl get pod <fullname>-0 -n <ns> -o jsonpath='{.spec.containers[?(@.name=="dv-pod")].image}'` (the chart runs the DKG with that same image; chart 0.24 ships `v1.11.4`, 0.23 `v1.11.3`; in `mode: enr` there is no pod yet, so read the chart version from `obol app list` / `helm list`). CDVN/LCDVN: their `.env` `CHARON_VERSION`.
-2. All must share one minor (e.g. all `v1.11.x`). If not, get them aligned first — don't "try it and see".
+1. Get every operator's charon version. dv-pod: `obol kubectl get pod <fullname>-0 -n <ns> -o jsonpath='{.spec.containers[?(@.name=="dv-pod")].image}'` (the chart runs the DKG with that same image; chart 0.25 runs `v2.0.0-rc6` on hoodi and sepolia and `v1.11.4` on mainnet, 0.24 `v1.11.4`, 0.23 `v1.11.3`; in `mode: enr` there is no pod yet, so read the chart version from `obol app list` / `helm list`). CDVN/LCDVN: their `.env` `CHARON_VERSION`.
+2. All must share one minor (e.g. all `v1.11.x`, or all `v2.0.x` on hoodi and sepolia, where charon v2.0.0-rc5+ is required for Gloas). If not, get them aligned first — don't "try it and see".
 3. Create the definition with the same minor (`obolnetwork/charon:v1.11.x create dkg`; v1.11 writes definition version `v1.11.0` by default). Check `jq -r .version .charon/cluster-definition.json`.
 4. Don't let anyone upgrade charon between definition and DKG.
 

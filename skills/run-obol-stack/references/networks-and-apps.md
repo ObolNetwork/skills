@@ -20,28 +20,26 @@ Ethereum install knobs:
 
 - `--network mainnet|sepolia|hoodi`
 - `--execution-client reth|geth|nethermind|besu|erigon`
-- `--consensus-client lighthouse|prysm|teku|nimbus|lodestar|grandine|silver` (silver: alpha, obol v0.18.0 or later; suggest a testnet first. v0.19 runs Silver alpha.23, amd64 and arm64, including Apple Silicon; v0.18 was amd64-only)
+- `--consensus-client lighthouse|prysm|teku|nimbus|lodestar|grandine|silver` (silver: alpha, obol v0.18.0 or later; suggest a testnet first. v0.20 runs Silver alpha.27 (v0.19: alpha.23), amd64 and arm64, including Apple Silicon; v0.18 was amd64-only)
 - `--mode full|archive` *(default `full`)* — see "Full vs. archive" below.
 - `--since <preset|block|duration>` *(reth-only; with `--mode archive`)* — bounds the archive at a historical point so you don't have to keep history all the way back to genesis. See "Partial archive with `--since`" below.
 - `--execution-memory <size>` / `--consensus-memory <size>` *(e.g. `16Gi`)* — the client's memory **limit** (obol v0.18.0+; before that it was the request). Leave them unset: obol sizes each client per network, mode and client, and sync warns when a value is below the default limit. Only set one to give a client more room after it was OOM-killed, or to make a node fit on a small machine. Edit later as `executionMemory` / `consensusMemory` in the deployment's `values.yaml`, then `obol network sync`.
 
 **Memory (obol v0.18.0+)**: every client gets a memory request and limit, and is told its limit (`GOMEMLIMIT`, JVM/Node heap sizes, Nethermind's memory hint, reth's cache). Hoodi beacon nodes get mainnet-sized limits, because Hoodi's validator set is as large as mainnet's. `network install` and `sync` warn when the cluster's memory requests won't fit, and `sync` says when it will restart clients to apply new limits (data is kept). After upgrading obol, sync every node, since its requests may drop. Not enough memory: stop a node (`obol network stop <network>/<id>`) before lowering limits.
 
-**Client versions in obol v0.19.0** (pinned per release; `obol network sync` after upgrading obol moves a node to them):
+**Client versions in obol v0.20.0** (pinned per release; `obol network sync` after upgrading obol moves a node to them):
 
 | Execution | Version | Consensus | Version |
 |---|---|---|---|
-| reth (default) | v2.11.0 | lighthouse (default) | v8.3.3 |
-| geth | v1.17.10 | prysm | v7.3.2 |
-| nethermind | 2.3.0-rc | teku | 26.11.0 |
-| besu | 26.11.3 | nimbus | v26.10.2 |
-| erigon | v3.8.2 | lodestar | v1.51.0 |
-| | | grandine | 2.0.6 |
-| | | silver | v0.1.0-alpha.23 |
+| reth (default) | v2.12.0 | lighthouse (default) | v8.4.0-rc.1 on hoodi, v8.3.3 elsewhere |
+| geth | v1.17.11 | prysm | v7.4.0 |
+| nethermind | 2.3.0 | teku | 26.11.1 |
+| besu | 26.11.3 | nimbus | v26.11.2 |
+| erigon | v3.8.3 | lodestar | v2.0.0 |
+| | | grandine | 3.0.0-rc.5 on hoodi, 2.0.6 elsewhere |
+| | | silver | v0.1.0-alpha.27 |
 
-Nethermind is on a release candidate because 2.2.2 doesn't know Sepolia's Amsterdam fork (live since 2026-10-06).
-
-**Hoodi Gloas/Amsterdam fork (planned for epoch 143616, 2026-12-15 19:12:24 UTC).** In v0.19.0 only **Besu 26.11.3** and **Silver alpha.23** schedule it. Every other client, including the default reth + lighthouse pair, needs a later Stack release with client versions that do. Tell anyone running a Hoodi node in the Stack to upgrade obol and run `obol network sync` before that date, or their node stops following Hoodi at the fork. Don't suggest hand-pinning client pre-releases for it.
+**Hoodi Gloas/Amsterdam fork (epoch 143616, 2026-12-15 19:12:24 UTC).** Every client in obol **v0.20.0** schedules it; v0.19 and older don't (except Besu and Silver). Lighthouse and Grandine are on release candidates on hoodi only, because their first releases that schedule the fork are RCs. Tell anyone running a Hoodi node in the Stack to upgrade obol to v0.20.0 and run `obol network sync ethereum/<id>` before that date (it restarts the clients once and keeps the data), or their node stops following Hoodi at the fork. A Hoodi DV also needs dv-pod chart 0.25.0 (see the `dvpod` skill). Don't suggest hand-pinning client pre-releases.
 
 **Client diversity nudge**: same as CDVN — if the user is running mainnet, push them off the default EL/CL to something non-majority. Rationale is network-level (correlated client failures hurt Ethereum) not just Stack-level.
 
@@ -120,7 +118,7 @@ Other flags: `--execution`, `--beacon-port` (5052), `--execution-port` (8545). `
   ```yaml
   silver:
     image:
-      tag: v0.1.0-alpha.23
+      tag: v0.1.0-alpha.27
   ```
 - **Silver older than alpha.18**: alpha.18 changed Silver's data format, and v0.18.0 pinned alpha.13, so **every Silver node from v0.18 needs a fresh checkpoint sync** when it moves to v0.19. Sync detects it, prints the steps with the exact data path and asks (default No); without a terminal it needs `--yes`. obol never deletes node data itself. The steps:
   ```bash
@@ -133,7 +131,7 @@ Other flags: `--execution`, `--beacon-port` (5052), `--execution-port` (8545). `
 - **Pods that were never Ready.** A StatefulSet only rolls Ready pods, so a client crash-looping before the upgrade would keep its old spec. `obol network sync` handles it: after up to a minute it deletes such pods (only never-Ready ones; data is kept) so they come back on the new spec. Only if the change was applied some other way, delete the pod yourself: `obol kubectl -n ethereum-<id> delete pod ethereum-beacon-0` (or the execution pod).
 - **Restart loops**: `obol doctor` warns when a node client keeps restarting (3+ restarts, the last within 24 h) and prints the `obol kubectl … logs --previous` command that shows why.
 
-**Silver notes (v0.19):**
+**Silver notes (v0.19+):**
 
 - Its beacon API answers only requests whose `Host` is an IP, `localhost`, or a name the Stack configures: the deployment's `ethereum-beacon` service names (bare, `.ethereum-<id>`, `.svc`, `.svc.cluster.local`) and `host.docker.internal`. Anything else gets `403 host not allowed`. Add names via `silver.config` in `overrides.yaml`; that key replaces the Stack's whole block, so repeat its lines (`beacon_api_allowed_hosts = [...]`, `metrics.enabled = true`, `metrics.bind = "0.0.0.0:5054"`). Never use `*`.
 - Metrics are on port 5054 (not the API port), scraped by their own ServiceMonitor.
@@ -142,7 +140,7 @@ Other flags: `--execution`, `--beacon-port` (5052), `--execution-port` (8545). `
   obol network install ethereum --network hoodi --consensus-client lighthouse --id hoodi-lighthouse
   obol network sync ethereum/hoodi-lighthouse
   ```
-  On Hoodi, remember that Lighthouse in v0.19 doesn't schedule the Gloas fork (see above).
+  On obol v0.20+, Lighthouse schedules Hoodi's Gloas fork (v8.4.0-rc.1 on hoodi); on older obol it doesn't.
 
 ### Is the node synced?
 
