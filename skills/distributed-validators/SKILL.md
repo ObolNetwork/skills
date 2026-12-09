@@ -21,15 +21,17 @@ client and combines their partial signatures.
 
 1. **Obol MCP tools (preferred).** If the Obol MCP tools are available, use them. Their names include
    `obol_cluster_lock_by_hash`, `obol_cluster_effectiveness` and so on (clients may add a prefix such as
-   `mcp__plugin_obol_obol__`). The `obol` Claude Code plugin bundles this server. They validate identifiers before sending anything, rate limit, and trim large
-   responses. Large results carry a `_obol_mcp_truncated` field with the full list lengths: report those totals, not
+   `mcp__plugin_obol_obol__`). The `obol` Claude Code plugin bundles this server. They validate identifiers before
+   sending anything, rate limit, and trim large responses.
+   Start broad questions about one cluster with `obol_cluster_report`, which returns lock, states, effectiveness,
+   exits, peers and scores in one call. Use `obol_find_cluster` when you have a name but no network. Large results carry a `_obol_mcp_truncated` field with the full list lengths: report those totals, not
    the number of items you can see.
 2. **`curl` (fallback).** In the Obol Stack's Hermes agent, or if the MCP tools are missing (the plugin's server needs
-   [`uv`](https://docs.astral.sh/uv/)), use the endpoints below. Always pipe a response through a summary like the
+   Node.js 22+ for `npx`), use the endpoints below. Always pipe a response through a summary like the
    scripts in [Workflows](#workflows). A raw lock for a large cluster is megabytes and will flood your context.
 
-In Claude Code, if the tools should be there but aren't, ask the user to install `uv` and restart Claude Code, or to
-check `/mcp`.
+In Claude Code, if the tools should be there but aren't, ask the user to check `/mcp` and that Node.js 22 or later is
+installed, then restart Claude Code.
 
 ## Rules
 
@@ -53,7 +55,8 @@ check `/mcp`.
 | operator / withdrawal address | `0x` + 40 hex | An Ethereum address |
 | validator pubkey | `0x` + 96 hex | One distributed validator |
 
-Networks: `mainnet`, `hoodi` (main testnet), `sepolia`, `gnosis`. Holesky is shut down; suggest hoodi.
+Networks: `mainnet`, `hoodi` (main testnet), `sepolia`. Holesky and Gnosis are no longer served by the API; suggest
+hoodi.
 
 ## Which lookup answers which question
 
@@ -70,8 +73,16 @@ Networks: `mainnet`, `hoodi` (main testnet), `sepolia`, `gnosis`. Holesky is shu
 | Badges / Techne / incentives / terms | `obol_operator_badges` / `obol_operator_techne` / `obol_operator_incentives` / `obol_terms_signed_status` | `/v1/address/badges/{address}` / `/v1/address/techne/{address}` / `/v1/address/incentives/{network}/{address}` / `/v1/termsAndConditions/{address}` |
 | Staked positions of a withdrawal or fee recipient address | `obol_positions` | POST `/v1/positions/{network}/{address}` with `{}` (a read-only lookup) |
 | OWR contract recipients | `obol_owr_tranches` | `/v1/owr/{network}/{address}` |
-| Who runs each peer: charon peer name, nickname, operator address, node index, when last seen | — (`curl` only for now) | `/v1/lock/{lockHash}/peer-info` (add `?client-details=true` for charon/BN/VC/EL versions) |
-| Find a cluster by name or partial hash | `obol_cluster_search` | `/v1/lock/search/{network}?partialClusterName=…&limit=5` (or `partialLockHash=`, at least 4 hex) |
+| Who runs each peer: charon peer name, nickname, operator address, node index, when last seen, client versions | `obol_cluster_peer_info` | `/v1/lock/{lockHash}/peer-info` (add `?client-details=true` for charon/BN/VC/EL versions) |
+| Which operator's node is underperforming | `obol_cluster_peer_scores` | `/v1/lock/{lockHash}/peer-scores` |
+| How the cluster ranks on its network | `obol_cluster_network_percentile` | `/v1/lock/{lockHash}/network-percentile` |
+| Is this the current lock (or replaced) | `obol_lock_revisions` | `/v1/lock/{lockHash}/revisions` |
+| Everything above for one cluster, summarised | `obol_cluster_report` | several of the above |
+| Is a lock or definition genuine (signatures, hashes, deposit data) | `obol_verify_lock` / `obol_verify_definition` | — (MCP only: verified locally with the Obol SDK) |
+| Deposit status of a cluster's validators | `obol_deposit_status` | — (MCP only) |
+| An OVM's owner, recipients, balance, roles, provenance | `obol_ovm_state` / `obol_ovm_role_holders` | — (MCP only: read from the chain) |
+| Decode or check a charon ENR | `obol_enr` | `/v1/test/enr/{enr}` (test results only) |
+| Find a cluster by name or partial hash | `obol_cluster_search` (one network), `obol_find_cluster` (all) | `/v1/lock/search/{network}?partialClusterName=…&limit=5` (or `partialLockHash=`, at least 4 hex) |
 | Clusters on a network | `obol_locks_by_network` | `/v1/lock/network/{network}?sortBy=avg_effectiveness&limit=10` |
 | Operators on a network | `obol_operator_info`, `obol_search_operators` | `/v1/address/network/{network}?limit=50`, `/v1/address/search/{network}?partialAddress=…` |
 | Network totals (mainnet only) | `obol_network_summary` | `/v1/lock/network/summary/mainnet` |
@@ -111,7 +122,7 @@ d = json.load(sys.stdin)
 cd = d.get("cluster_definition")
 if not cd:
     print("Not found:", d.get("message", d)); sys.exit(1)
-nets = {"0x00000000": "mainnet", "0x10000910": "hoodi", "0x90000069": "sepolia", "0x00000064": "gnosis"}
+nets = {"0x00000000": "mainnet", "0x10000910": "hoodi", "0x90000069": "sepolia", "0x00000064": "gnosis (retired)"}
 ops = cd.get("operators", [])
 print("%s | %s-of-%d | %s | %d validators" % (cd.get("name"), cd.get("threshold"), len(ops),
       nets.get(cd.get("fork_version"), cd.get("fork_version")), len(d.get("distributed_validators", []))))
